@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
 import { faker } from "@faker-js/faker";
-import { useMutation, useQuery } from "convex/react";
+import { Authenticated, AuthLoading, Unauthenticated, useMutation, useQuery } from "convex/react";
 import { api } from "../convex/_generated/api";
-
-// For demo purposes. In a real app, you'd have real user data.
-const NAME = getOrSetFakeName();
+import { useAuthActions } from "@convex-dev/auth/react";
 
 export default function App() {
   
+  const user = useQuery(api.users.getUser)
+
   const messages = useQuery(api.chat.getMessages)
 
   const sendMessage = useMutation(api.chat.sendMessage)
@@ -21,18 +21,35 @@ export default function App() {
     }, 0);
   }, [messages]);
 
+  const { signIn, signOut } = useAuthActions()
+
   return (
     <main className="chat">
       <header>
         <h1>Convex Chat</h1>
-        <p>
-          Connected as <strong>{NAME}</strong>
-        </p>
+        <AuthLoading>
+          LOADING...
+        </AuthLoading>
+        <Unauthenticated>
+          <button onClick={() => {
+            signIn("github")
+          }}>
+            Sign In
+          </button>
+        </Unauthenticated>
+        <Authenticated>
+          <p>
+            Connected as <strong>{user?.githubId}</strong>
+          </p>
+          <button onClick={() => signOut()}>
+            Sign Out
+          </button>
+        </Authenticated>
       </header>
       {messages?.map((message) => (
         <article
           key={message._id}
-          className={message.user === NAME ? "message-mine" : ""}
+          className={message.user === user?.githubId ? "message-mine" : ""}
         >
           <div>{message.user}</div>
 
@@ -43,7 +60,7 @@ export default function App() {
         onSubmit={async (e) => {
           e.preventDefault();
           // alert("Mutation not implemented yet");
-          await sendMessage({ user: NAME, body: newMessageText })
+          await sendMessage({ user: user?.githubId!, body: newMessageText })
           setNewMessageText("");
         }}
       >
@@ -62,15 +79,4 @@ export default function App() {
       </form>
     </main>
   );
-}
-
-function getOrSetFakeName() {
-  const NAME_KEY = "tutorial_name";
-  const name = sessionStorage.getItem(NAME_KEY);
-  if (!name) {
-    const newName = faker.person.firstName();
-    sessionStorage.setItem(NAME_KEY, newName);
-    return newName;
-  }
-  return name;
 }

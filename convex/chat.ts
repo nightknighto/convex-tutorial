@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import { api, internal } from "./_generated/api";
 import { internalAction, mutation, query } from "./_generated/server";
+import { getAuthUserId } from "@convex-dev/auth/server";
 
 export const sendMessage = mutation({
     args: {
@@ -12,7 +13,7 @@ export const sendMessage = mutation({
 
         await ctx.db.insert("messages", {
             user: args.user,
-            body: args.body
+            body: args.body,
         })
 
         if (args.body.startsWith("/wiki")) {
@@ -31,6 +32,15 @@ export const getMessages = query({
     args: {},
     handler: async (ctx, args) => {
         // console.log("Getting the messages from the server!!")
+        const userId = await getAuthUserId(ctx)
+
+        if (userId) {
+            console.log("THE USER ACCESSING THIS IS: "+ userId)
+        } else {
+            console.log("UNSIGNED USER ALERT")
+            return []
+        }
+
         const messages = await ctx.db.query("messages").order("desc").take(50)
         return messages.reverse()
     }
